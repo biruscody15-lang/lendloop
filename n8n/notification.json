@@ -10,22 +10,28 @@
           "rawBody": true
         }
       },
-      "id": "notif-webhook",
+      "id": "d10a9790-9274-49ff-bf6e-cb5cf8b8a730",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [180, 320],
-      "webhookId": "lendloop-notification"
+      "position": [
+        0,
+        208
+      ],
+      "webhookId": "1d288333-e198-4373-b3b3-830c2ce310b8"
     },
     {
       "parameters": {
         "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst timestamp = headers['x-lendloop-timestamp'] || headers['X-LendLoop-Timestamp'];\nconst signature = headers['x-lendloop-signature'] || headers['X-LendLoop-Signature'];\nconst secret = $env.N8N_HMAC_SECRET;\n\nif (!secret) {\n  throw new Error('Missing N8N_HMAC_SECRET environment variable');\n}\n\nif (!timestamp || !signature) {\n  return [{ json: { ok: false, status: 401, error: 'Missing HMAC headers' } }];\n}\n\nif (!/^\\d+$/.test(String(timestamp).trim())) {\n  return [{ json: { ok: false, status: 401, error: 'Invalid timestamp format' } }];\n}\n\nconst nowSec = Math.floor(Date.now() / 1000);\nconst reqSec = Number(String(timestamp).trim());\nif (Math.abs(nowSec - reqSec) > 300) {\n  return [{ json: { ok: false, status: 401, error: 'Timestamp outside 5-minute window' } }];\n}\n\nlet rawBody = '';\nif (item.binary && item.binary.data) {\n  const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\n  rawBody = buf.toString('utf8');\n} else if (typeof item.json.rawBody === 'string') {\n  rawBody = item.json.rawBody;\n} else {\n  return [{ json: { ok: false, status: 400, error: 'Raw body unavailable; enable rawBody option on Webhook node' } }];\n}\n\nconst expectedHex = crypto\n  .createHmac('sha256', secret)\n  .update(`${String(timestamp).trim()}.${rawBody}`)\n  .digest('hex');\nconst providedHex = String(signature).trim().toLowerCase();\n\nif (!/^[0-9a-f]{64}$/.test(providedHex)) {\n  return [{ json: { ok: false, status: 401, error: 'Invalid signature format' } }];\n}\n\nconst expectedBuf = Buffer.from(expectedHex, 'utf8');\nconst providedBuf = Buffer.from(providedHex, 'utf8');\nif (!crypto.timingSafeEqual(expectedBuf, providedBuf)) {\n  return [{ json: { ok: false, status: 401, error: 'Invalid HMAC signature' } }];\n}\n\nlet payload;\ntry {\n  payload = JSON.parse(rawBody);\n} catch {\n  return [{ json: { ok: false, status: 400, error: 'Invalid JSON body' } }];\n}\n\nconst eventId = payload.eventId;\nif (!eventId || typeof eventId !== 'string') {\n  return [{ json: { ok: false, status: 400, error: 'Missing eventId' } }];\n}\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.processedEvents = staticData.processedEvents || {};\nif (staticData.processedEvents[eventId]) {\n  return [{ json: { ok: true, duplicate: true, eventId } }];\n}\n\nconst titles = {\n  'loan.requested': `New borrow request for ${payload.toolName}`,\n  'loan.accepted': `Your request for ${payload.toolName} was accepted`,\n  'loan.rejected': `Your request for ${payload.toolName} was declined`,\n  'loan.returned': `${payload.toolName} has been marked returned`,\n};\n\nconst messages = {\n  'loan.requested': `${payload.counterpartyName} requested to borrow \"${payload.toolName}\" from ${payload.startDate} to ${payload.endDate}. Open LendLoop to accept or reject.`,\n  'loan.accepted': `${payload.counterpartyName} accepted your request for \"${payload.toolName}\" (${payload.startDate} to ${payload.endDate}).`,\n  'loan.rejected': `${payload.counterpartyName} declined your request for \"${payload.toolName}\" (${payload.startDate} to ${payload.endDate}).`,\n  'loan.returned': `${payload.counterpartyName} marked \"${payload.toolName}\" (${payload.startDate} to ${payload.endDate}) as returned.`,\n};\n\nreturn [{\n  json: {\n    ok: true,\n    duplicate: false,\n    eventId,\n    recipientEmail: payload.recipientEmail,\n    recipientName: payload.recipientName,\n    emailSubject: `[LendLoop] ${titles[payload.eventType] || 'Loan update'}`,\n    emailText: `Hi ${payload.recipientName || 'there'},\\n\\n${messages[payload.eventType] || 'Your loan status changed.'}\\n\\n— LendLoop`,\n  }\n}];"
       },
-      "id": "notif-verify",
+      "id": "9db18791-6636-4f81-8043-565f3b3e254c",
       "name": "Verify HMAC & Dedupe Check",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [420, 320]
+      "position": [
+        240,
+        208
+      ]
     },
     {
       "parameters": {
@@ -52,11 +58,14 @@
         },
         "options": {}
       },
-      "id": "notif-if-valid",
+      "id": "7788aea1-02d4-4dcf-be62-0a3b6cfeaa66",
       "name": "If Signature Valid",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [660, 320]
+      "position": [
+        480,
+        208
+      ]
     },
     {
       "parameters": {
@@ -66,11 +75,14 @@
           "responseCode": "={{ $json.status || 401 }}"
         }
       },
-      "id": "notif-respond-invalid",
+      "id": "30adc6b8-4339-47f4-a432-d2e5da22b8a3",
       "name": "Respond Unauthorized",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [900, 480]
+      "position": [
+        720,
+        368
+      ]
     },
     {
       "parameters": {
@@ -97,11 +109,14 @@
         },
         "options": {}
       },
-      "id": "notif-if-duplicate",
+      "id": "7ff905be-0d67-4139-9fe5-b1c4c63aaa4b",
       "name": "If Duplicate Event",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [900, 220]
+      "position": [
+        720,
+        96
+      ]
     },
     {
       "parameters": {
@@ -111,11 +126,14 @@
           "responseCode": 200
         }
       },
-      "id": "notif-respond-duplicate",
+      "id": "354139a3-20c8-443d-9ffb-7789e8bfd7fe",
       "name": "Respond Duplicate",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1160, 120]
+      "position": [
+        976,
+        0
+      ]
     },
     {
       "parameters": {
@@ -126,21 +144,34 @@
         "text": "={{ $json.emailText }}",
         "options": {}
       },
-      "id": "notif-send-email",
+      "id": "261674c9-81b2-483c-9775-9e5b99ba925c",
       "name": "Send Email (SMTP)",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [1160, 320]
+      "position": [
+        976,
+        208
+      ],
+      "webhookId": "83b85384-db4b-4a9d-9e7e-c4aa1586af89",
+      "credentials": {
+        "smtp": {
+          "id": "kypnUt1d2kXhHbsO",
+          "name": "SMTP account"
+        }
+      }
     },
     {
       "parameters": {
         "jsCode": "const eventId = $('Verify HMAC & Dedupe Check').first().json.eventId;\nconst staticData = $getWorkflowStaticData('global');\nstaticData.processedEvents = staticData.processedEvents || {};\nconst now = Date.now();\nstaticData.processedEvents[eventId] = now;\n\nconst sevenDaysMs = 7 * 24 * 60 * 60 * 1000;\nfor (const [id, ts] of Object.entries(staticData.processedEvents)) {\n  if (now - Number(ts) > sevenDaysMs) {\n    delete staticData.processedEvents[id];\n  }\n}\n\nreturn [{ json: { ok: true, eventId, processedAt: now } }];"
       },
-      "id": "notif-mark-processed",
+      "id": "7b194ce4-9c96-480c-a1a5-b40bf37a0125",
       "name": "Mark Event Processed",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1400, 320]
+      "position": [
+        1216,
+        208
+      ]
     },
     {
       "parameters": {
@@ -150,13 +181,17 @@
           "responseCode": 200
         }
       },
-      "id": "notif-respond-ok",
+      "id": "6d20c559-d86f-4f28-8935-23a8fbf8e9ff",
       "name": "Respond OK",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1640, 320]
+      "position": [
+        1456,
+        208
+      ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Webhook": {
       "main": [
@@ -239,12 +274,21 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "udQNgQ39YNJcwVCL",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
   },
+  "versionId": "5bf9601a-b1c3-4a61-9e1f-b61f992bb267",
   "meta": {
-    "templateCredsSetupCompleted": false
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1312aaaaa0a1adc3d9411d859d88feb35688d229deceb38407d1b32ff573d17e"
   },
+  "nodeGroups": [],
+  "id": "NvRvfz3t0X1FrNSL",
   "tags": []
 }
