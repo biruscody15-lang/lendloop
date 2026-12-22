@@ -1,12 +1,13 @@
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { requireAdmin, requireCurrentUser, requireOwner } from "./model/auth";
+import { isValidIsoDate } from "./model/dates";
 import { loanStatusValidator } from "./schema";
 
 const MAX_LOANS_PAGE = 100;
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const loanDetailsValidator = v.object({
   _id: v.id("loans"),
@@ -23,22 +24,6 @@ const loanDetailsValidator = v.object({
   endDate: v.string(),
   status: loanStatusValidator,
 });
-
-function isValidIsoDate(value: string): boolean {
-  if (!ISO_DATE_RE.test(value)) {
-    return false;
-  }
-  const [yearStr, monthStr, dayStr] = value.split("-");
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
 
 function validateLoanDates(startDate: string, endDate: string): void {
   if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate)) {
@@ -154,7 +139,7 @@ export const request = mutation({
       throw new ConvexError("These dates overlap with an existing accepted loan");
     }
 
-    return await ctx.db.insert("loans", {
+    const loanId = await ctx.db.insert("loans", {
       toolId: tool._id,
       borrowerId: user._id,
       ownerId: tool.ownerId,
@@ -162,6 +147,15 @@ export const request = mutation({
       endDate: args.endDate,
       status: "pending",
     });
+
+    await ctx.scheduler.runAfter(0, internal.n8n.sendLoanNotification, {
+      loanId,
+      eventId: `loan:${loanId}:requested`,
+      eventType: "loan.requested",
+      attempt: 1,
+    });
+
+    return loanId;
   },
 });
 
@@ -202,6 +196,12 @@ export const accept = mutation({
     }
 
     await ctx.db.patch("loans", args.loanId, { status: "accepted" });
+    await ctx.scheduler.runAfter(0, internal.n8n.sendLoanNotification, {
+      loanId: args.loanId,
+      eventId: `loan:${args.loanId}:accepted`,
+      eventType: "loan.accepted",
+      attempt: 1,
+    });
     return null;
   },
 });
@@ -226,6 +226,12 @@ export const reject = mutation({
     }
 
     await ctx.db.patch("loans", args.loanId, { status: "rejected" });
+    await ctx.scheduler.runAfter(0, internal.n8n.sendLoanNotification, {
+      loanId: args.loanId,
+      eventId: `loan:${args.loanId}:rejected`,
+      eventType: "loan.rejected",
+      attempt: 1,
+    });
     return null;
   },
 });
@@ -250,6 +256,12 @@ export const markReturned = mutation({
     }
 
     await ctx.db.patch("loans", args.loanId, { status: "returned" });
+    await ctx.scheduler.runAfter(0, internal.n8n.sendLoanNotification, {
+      loanId: args.loanId,
+      eventId: `loan:${args.loanId}:returned`,
+      eventType: "loan.returned",
+      attempt: 1,
+    });
     return null;
   },
 });

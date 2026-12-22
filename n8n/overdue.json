@@ -1,0 +1,210 @@
+{
+  "name": "LendLoop - Daily Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "overdue-schedule",
+      "name": "Daily Schedule (09:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst baseUrl = ($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst secret = $env.N8N_HMAC_SECRET;\nif (!baseUrl || !secret) {\n  throw new Error('Missing CONVEX_SITE_URL or N8N_HMAC_SECRET environment variable');\n}\nconst rawBody = JSON.stringify({});\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.${rawBody}`)\n  .digest('hex');\n\nreturn [{\n  json: {\n    url: `${baseUrl}/n8n/overdue-loans`,\n    timestamp,\n    signature,\n    rawBody,\n  }\n}];"
+      },
+      "id": "overdue-sign-fetch",
+      "name": "Sign Overdue Fetch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {}
+      },
+      "id": "overdue-fetch",
+      "name": "Fetch Overdue Loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json || {};\nconst reminderDate = response.date;\nconst loans = Array.isArray(response.loans) ? response.loans : [];\n\nreturn loans.map((loan) => ({\n  json: {\n    loanId: loan.loanId,\n    reminderDate,\n    toolName: loan.toolName,\n    borrowerName: loan.borrowerName,\n    borrowerEmail: loan.borrowerEmail,\n    ownerName: loan.ownerName,\n    startDate: loan.startDate,\n    endDate: loan.endDate,\n    emailSubject: `[LendLoop] Reminder: ${loan.toolName} is overdue`,\n    emailText: `Hi ${loan.borrowerName || 'there'},\\n\\nYour loan for \"${loan.toolName}\" (owner: ${loan.ownerName}) was due on ${loan.endDate}. Please coordinate with the owner to return it soon.\\n\\n— LendLoop`,\n  }\n}));"
+      },
+      "id": "overdue-split",
+      "name": "Split Overdue Loans",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.borrowerEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailText }}",
+        "options": {}
+      },
+      "id": "overdue-send-email",
+      "name": "Send Overdue Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst baseUrl = ($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst secret = $env.N8N_HMAC_SECRET;\nif (!baseUrl || !secret) {\n  throw new Error('Missing CONVEX_SITE_URL or N8N_HMAC_SECRET environment variable');\n}\nconst loan = $('Split Overdue Loans').item.json;\nconst rawBody = JSON.stringify({\n  loanId: loan.loanId,\n  reminderDate: loan.reminderDate,\n});\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.${rawBody}`)\n  .digest('hex');\n\nreturn [{\n  json: {\n    url: `${baseUrl}/n8n/reminder-sent`,\n    timestamp,\n    signature,\n    rawBody,\n  }\n}];"
+      },
+      "id": "overdue-sign-callback",
+      "name": "Sign Reminder Sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1380, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {}
+      },
+      "id": "overdue-record-callback",
+      "name": "Record Reminder Sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1620, 300]
+    }
+  ],
+  "connections": {
+    "Daily Schedule (09:00)": {
+      "main": [
+        [
+          {
+            "node": "Sign Overdue Fetch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Overdue Fetch": {
+      "main": [
+        [
+          {
+            "node": "Fetch Overdue Loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Overdue Loans": {
+      "main": [
+        [
+          {
+            "node": "Split Overdue Loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Overdue Loans": {
+      "main": [
+        [
+          {
+            "node": "Send Overdue Email (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Overdue Email (SMTP)": {
+      "main": [
+        [
+          {
+            "node": "Sign Reminder Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Reminder Sent": {
+      "main": [
+        [
+          {
+            "node": "Record Reminder Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

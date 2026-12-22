@@ -1,0 +1,44 @@
+{
+  "name": "LendLoop - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "lendloop-error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json || {};\nconst summary = {\n  timestamp: new Date().toISOString(),\n  workflowId: data.workflow?.id ?? null,\n  workflowName: data.workflow?.name ?? 'unknown',\n  executionId: data.execution?.id ?? null,\n  executionUrl: data.execution?.url ?? null,\n  lastNodeExecuted: data.execution?.lastNodeExecuted ?? null,\n  errorMessage: data.execution?.error?.message ?? 'Unknown workflow error',\n};\nconsole.error('[LendLoop n8n error]', JSON.stringify(summary));\nreturn [{ json: summary }];"
+      },
+      "id": "lendloop-error-logger",
+      "name": "Format & Log Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format & Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

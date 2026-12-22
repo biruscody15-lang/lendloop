@@ -39,6 +39,15 @@ export default defineSchema({
   })
     .index("by_tool", ["toolId"])
     .index("by_tool_status_end", ["toolId", "status", "endDate"])
+    .index("by_status_and_end", ["status", "endDate"])
     .index("by_borrower", ["borrowerId"])
     .index("by_owner", ["ownerId"]),
+
+  overdueReminders: defineTable({
+    loanId: v.id("loans"),
+    reminderDate: v.string(),
+    sentAt: v.number(),
+  })
+    .index("by_loan_and_date", ["loanId", "reminderDate"])
+    .index("by_date", ["reminderDate"]),
 });

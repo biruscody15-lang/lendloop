@@ -8,8 +8,12 @@
  * @module
  */
 
+import type * as http from "../http.js";
 import type * as loans from "../loans.js";
 import type * as model_auth from "../model/auth.js";
+import type * as model_dates from "../model/dates.js";
+import type * as model_hmac from "../model/hmac.js";
+import type * as n8n from "../n8n.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
@@ -20,8 +24,12 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  http: typeof http;
   loans: typeof loans;
   "model/auth": typeof model_auth;
+  "model/dates": typeof model_dates;
+  "model/hmac": typeof model_hmac;
+  n8n: typeof n8n;
   tools: typeof tools;
   users: typeof users;
 }>;
