@@ -211,16 +211,18 @@ export const remove = mutation({
 
     requireOwnerOrAdmin(user, tool.ownerId);
 
-    const activeLoan = await ctx.db
-      .query("loans")
-      .withIndex("by_tool_status_end", (q) =>
-        q.eq("toolId", args.toolId).eq("status", "accepted"),
-      )
-      .first();
-    if (activeLoan !== null) {
-      throw new ConvexError(
-        "Cannot delete a tool while it has an accepted loan. Mark the loan returned first.",
-      );
+    if (user.role !== "admin") {
+      const activeLoan = await ctx.db
+        .query("loans")
+        .withIndex("by_tool_status_end", (q) =>
+          q.eq("toolId", args.toolId).eq("status", "accepted"),
+        )
+        .first();
+      if (activeLoan !== null) {
+        throw new ConvexError(
+          "Cannot delete a tool while it has an accepted loan. Mark the loan returned first.",
+        );
+      }
     }
 
     const linkedLoans = await ctx.db

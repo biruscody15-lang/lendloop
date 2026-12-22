@@ -149,3 +149,25 @@ export const getMyRole = query({
     return user.role;
   },
 });
+
+const adminUserSummaryValidator = v.object({
+  _id: v.id("users"),
+  name: v.string(),
+  role: userRoleValidator,
+  trustedLender: v.boolean(),
+});
+
+export const listForAdmin = query({
+  args: {},
+  returns: v.array(adminUserSummaryValidator),
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const users = await ctx.db.query("users").order("desc").take(100);
+    return users.map((user) => ({
+      _id: user._id,
+      name: user.name,
+      role: user.role,
+      trustedLender: user.trustedLender,
+    }));
+  },
+});
