@@ -6,28 +6,32 @@
         "rule": {
           "interval": [
             {
-              "field": "days",
-              "triggerAtHour": 9,
-              "triggerAtMinute": 0
+              "triggerAtHour": 9
             }
           ]
         }
       },
-      "id": "overdue-schedule",
+      "id": "fcc2bfc6-ecdb-4723-bcd0-8bff951fa71c",
       "name": "Daily Schedule (09:00)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [180, 300]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
         "jsCode": "const crypto = require('crypto');\nconst baseUrl = ($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst secret = $env.N8N_HMAC_SECRET;\nif (!baseUrl || !secret) {\n  throw new Error('Missing CONVEX_SITE_URL or N8N_HMAC_SECRET environment variable');\n}\nconst rawBody = JSON.stringify({});\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.${rawBody}`)\n  .digest('hex');\n\nreturn [{\n  json: {\n    url: `${baseUrl}/n8n/overdue-loans`,\n    timestamp,\n    signature,\n    rawBody,\n  }\n}];"
       },
-      "id": "overdue-sign-fetch",
+      "id": "41eff417-be1d-428c-ac10-9095ca6eb4d6",
       "name": "Sign Overdue Fetch",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [420, 300]
+      "position": [
+        240,
+        0
+      ]
     },
     {
       "parameters": {
@@ -56,21 +60,27 @@
         "body": "={{ $json.rawBody }}",
         "options": {}
       },
-      "id": "overdue-fetch",
+      "id": "4df2e658-0b70-4a41-9fb8-317c1cc1307e",
       "name": "Fetch Overdue Loans",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [660, 300]
+      "position": [
+        480,
+        0
+      ]
     },
     {
       "parameters": {
         "jsCode": "const response = $input.first().json || {};\nconst reminderDate = response.date;\nconst loans = Array.isArray(response.loans) ? response.loans : [];\n\nreturn loans.map((loan) => ({\n  json: {\n    loanId: loan.loanId,\n    reminderDate,\n    toolName: loan.toolName,\n    borrowerName: loan.borrowerName,\n    borrowerEmail: loan.borrowerEmail,\n    ownerName: loan.ownerName,\n    startDate: loan.startDate,\n    endDate: loan.endDate,\n    emailSubject: `[LendLoop] Reminder: ${loan.toolName} is overdue`,\n    emailText: `Hi ${loan.borrowerName || 'there'},\\n\\nYour loan for \"${loan.toolName}\" (owner: ${loan.ownerName}) was due on ${loan.endDate}. Please coordinate with the owner to return it soon.\\n\\n— LendLoop`,\n  }\n}));"
       },
-      "id": "overdue-split",
+      "id": "83dff602-dac8-4045-a203-219f5c30fbf5",
       "name": "Split Overdue Loans",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [900, 300]
+      "position": [
+        720,
+        0
+      ]
     },
     {
       "parameters": {
@@ -81,21 +91,34 @@
         "text": "={{ $json.emailText }}",
         "options": {}
       },
-      "id": "overdue-send-email",
+      "id": "aadece1f-c755-422c-81ad-3d09c37afddd",
       "name": "Send Overdue Email (SMTP)",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [1140, 300]
+      "position": [
+        960,
+        0
+      ],
+      "webhookId": "4b84df3b-6862-4de0-a379-c182bd089824",
+      "credentials": {
+        "smtp": {
+          "id": "kypnUt1d2kXhHbsO",
+          "name": "SMTP account"
+        }
+      }
     },
     {
       "parameters": {
         "jsCode": "const crypto = require('crypto');\nconst baseUrl = ($env.CONVEX_SITE_URL || '').replace(/\\/+$/, '');\nconst secret = $env.N8N_HMAC_SECRET;\nif (!baseUrl || !secret) {\n  throw new Error('Missing CONVEX_SITE_URL or N8N_HMAC_SECRET environment variable');\n}\nconst loan = $('Split Overdue Loans').item.json;\nconst rawBody = JSON.stringify({\n  loanId: loan.loanId,\n  reminderDate: loan.reminderDate,\n});\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst signature = crypto\n  .createHmac('sha256', secret)\n  .update(`${timestamp}.${rawBody}`)\n  .digest('hex');\n\nreturn [{\n  json: {\n    url: `${baseUrl}/n8n/reminder-sent`,\n    timestamp,\n    signature,\n    rawBody,\n  }\n}];"
       },
-      "id": "overdue-sign-callback",
+      "id": "9c1405ba-6da7-4dc9-a029-433f47e3851d",
       "name": "Sign Reminder Sent",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1380, 300]
+      "position": [
+        1200,
+        0
+      ]
     },
     {
       "parameters": {
@@ -124,13 +147,17 @@
         "body": "={{ $json.rawBody }}",
         "options": {}
       },
-      "id": "overdue-record-callback",
+      "id": "1bd4d4f3-5a32-4c81-a72c-370d28997d43",
       "name": "Record Reminder Sent",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1620, 300]
+      "position": [
+        1440,
+        0
+      ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Daily Schedule (09:00)": {
       "main": [
@@ -199,12 +226,21 @@
       ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "udQNgQ39YNJcwVCL",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
   },
+  "versionId": "86cd1f51-74be-472a-9594-c553453c08d0",
   "meta": {
-    "templateCredsSetupCompleted": false
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1312aaaaa0a1adc3d9411d859d88feb35688d229deceb38407d1b32ff573d17e"
   },
+  "nodeGroups": [],
+  "id": "dS5RvwZNqn6hmKmb",
   "tags": []
 }
