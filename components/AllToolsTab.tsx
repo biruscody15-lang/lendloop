@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getErrorMessage, getTodayIsoDate } from "@/lib/errors";
-import { TrustedBadge } from "./StatusBadge";
+import { AvailabilityBadge, TrustedBadge } from "./StatusBadge";
 
 type Props = {
   currentUserId: Id<"users">;
@@ -115,9 +115,12 @@ export function AllToolsTab({ currentUserId, onError, onSuccess }: Props) {
                     <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
                       {tool.name}
                     </h3>
-                    <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      {tool.category}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <AvailabilityBadge availability={tool.availability} />
+                      <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        {tool.category}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">

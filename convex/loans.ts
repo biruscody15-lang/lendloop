@@ -23,6 +23,7 @@ const loanDetailsValidator = v.object({
   startDate: v.string(),
   endDate: v.string(),
   status: loanStatusValidator,
+  lastReminderDate: v.optional(v.string()),
 });
 
 function validateLoanDates(startDate: string, endDate: string): void {
@@ -76,9 +77,14 @@ async function enrichLoans(ctx: QueryCtx, loans: Doc<"loans">[]) {
       toolCache.set(loan.toolId, toolInfo);
     }
 
-    const [borrowerInfo, ownerInfo] = await Promise.all([
+    const [borrowerInfo, ownerInfo, latestReminder] = await Promise.all([
       getUserInfo(loan.borrowerId),
       getUserInfo(loan.ownerId),
+      ctx.db
+        .query("overdueReminders")
+        .withIndex("by_loan_and_date", (q) => q.eq("loanId", loan._id))
+        .order("desc")
+        .first(),
     ]);
 
     results.push({
@@ -95,6 +101,7 @@ async function enrichLoans(ctx: QueryCtx, loans: Doc<"loans">[]) {
       startDate: loan.startDate,
       endDate: loan.endDate,
       status: loan.status,
+      ...(latestReminder ? { lastReminderDate: latestReminder.reminderDate } : {}),
     });
   }
 

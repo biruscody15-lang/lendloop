@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getErrorMessage } from "@/lib/errors";
-import { StatusBadge } from "./StatusBadge";
+import { ReminderLabel, StatusBadge } from "./StatusBadge";
 
 type Props = {
   onError: (message: string) => void;
@@ -77,6 +77,7 @@ export function IncomingRequestsTab({ onError, onSuccess }: Props) {
                       {loan.startDate} → {loan.endDate}
                     </span>
                   </div>
+                  <ReminderLabel lastReminderDate={loan.lastReminderDate} />
                 </div>
 
                 <div className="flex shrink-0 flex-wrap gap-2">

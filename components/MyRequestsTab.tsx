@@ -2,7 +2,7 @@
 
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { StatusBadge, TrustedBadge } from "./StatusBadge";
+import { ReminderLabel, StatusBadge, TrustedBadge } from "./StatusBadge";
 
 export function MyRequestsTab() {
   const requests = useQuery(api.loans.myRequests);
@@ -48,6 +48,7 @@ export function MyRequestsTab() {
                     {loan.startDate} → {loan.endDate}
                   </span>
                 </div>
+                <ReminderLabel lastReminderDate={loan.lastReminderDate} />
               </div>
               <div className="shrink-0">
                 <StatusBadge status={loan.status} />

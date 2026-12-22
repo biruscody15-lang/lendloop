@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getErrorMessage } from "@/lib/errors";
-import { StatusBadge, TrustedBadge } from "./StatusBadge";
+import { ReminderLabel, StatusBadge, TrustedBadge } from "./StatusBadge";
 
 type Props = {
   onError: (message: string) => void;
@@ -108,7 +108,10 @@ export function AdminTab({ onError, onSuccess }: Props) {
                       {loan.startDate} → {loan.endDate}
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge status={loan.status} />
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge status={loan.status} />
+                        <ReminderLabel lastReminderDate={loan.lastReminderDate} />
+                      </div>
                     </td>
                   </tr>
                 ))}

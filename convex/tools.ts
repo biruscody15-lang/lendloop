@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import {
   requireCurrentUser,
   requireNonEmptyString,
@@ -17,6 +18,11 @@ const publicToolValidator = v.object({
   category: v.string(),
 });
 
+const toolAvailabilityValidator = v.union(
+  v.literal("available"),
+  v.literal("on_loan"),
+);
+
 const toolWithOwnerValidator = v.object({
   _id: v.id("tools"),
   _creationTime: v.number(),
@@ -27,7 +33,21 @@ const toolWithOwnerValidator = v.object({
   category: v.string(),
   condition: v.string(),
   description: v.string(),
+  availability: toolAvailabilityValidator,
 });
+
+async function isToolOnLoan(
+  ctx: QueryCtx,
+  toolId: Id<"tools">,
+): Promise<boolean> {
+  const acceptedLoan = await ctx.db
+    .query("loans")
+    .withIndex("by_tool_status_end", (q) =>
+      q.eq("toolId", toolId).eq("status", "accepted"),
+    )
+    .first();
+  return acceptedLoan !== null;
+}
 
 const ownToolValidator = v.object({
   _id: v.id("tools"),
@@ -44,10 +64,17 @@ export const listPublic = query({
   returns: v.array(publicToolValidator),
   handler: async (ctx) => {
     const tools = await ctx.db.query("tools").order("desc").take(MAX_TOOLS_PAGE);
-    return tools.map((tool) => ({
-      name: tool.name,
-      category: tool.category,
-    }));
+    const availableTools = [];
+    for (const tool of tools) {
+      const onLoan = await isToolOnLoan(ctx, tool._id);
+      if (!onLoan) {
+        availableTools.push({
+          name: tool.name,
+          category: tool.category,
+        });
+      }
+    }
+    return availableTools;
   },
 });
 
@@ -81,6 +108,7 @@ export const listAll = query({
         };
         ownerCache.set(tool.ownerId, ownerInfo);
       }
+      const onLoan = await isToolOnLoan(ctx, tool._id);
       results.push({
         _id: tool._id,
         _creationTime: tool._creationTime,
@@ -91,6 +119,7 @@ export const listAll = query({
         category: tool.category,
         condition: tool.condition,
         description: tool.description,
+        availability: onLoan ? ("on_loan" as const) : ("available" as const),
       });
     }
 

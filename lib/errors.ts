@@ -26,3 +26,20 @@ export function getErrorMessage(error: unknown): string {
 export function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
+
+export function formatReminderLabel(reminderDate: string): string {
+  const todayUtc = getTodayIsoDate();
+  const [remYear, remMonth, remDay] = reminderDate.split("-").map(Number);
+  const [nowYear, nowMonth, nowDay] = todayUtc.split("-").map(Number);
+  const remMs = Date.UTC(remYear, remMonth - 1, remDay);
+  const nowMs = Date.UTC(nowYear, nowMonth - 1, nowDay);
+  const diffDays = Math.floor((nowMs - remMs) / 86_400_000);
+
+  if (diffDays <= 0) {
+    return "Reminder sent today";
+  }
+  if (diffDays === 1) {
+    return "Reminder sent 1 day ago";
+  }
+  return `Reminder sent ${diffDays} days ago`;
+}
